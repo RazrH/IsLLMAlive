@@ -12,7 +12,7 @@ IsLLMAlive 是一个轻量级 Go 桌面托盘应用，用来在后台监控 LLM 
 如果你想低干扰地观察 OpenAI、Claude、Google AI、DeepSeek、Z.ai，或其他兼容状态端点，而不想一直打开各家状态页，可以使用它。
 
 ### 免责声明
-1. 此工具（除 PRD 外）**完全通过 vibe coding 生成**，使用 GPT-5.5@Codex 架构和编程；使用 Gemini-3.1-pro 规划和编程。
+1. 此工具（除 PRD 外）**完全通过 vibe coding 生成**，使用 GPT-5.5@Codex 架构和编程；使用 Gemini-3.1-pro、Gemini-4-Neon@Agy(VSCode) 规划和编程。
 2. 开发者（人类一方）正在个人使用这款工具。
 3. 这款工具的开发者（人类和 LLM）**不对任何使用这款工具造成的后果负责**。
 
@@ -41,28 +41,23 @@ Linux 构建需要 GTK 和 AppIndicator 头文件：
 sudo apt-get update && sudo apt-get install -y pkg-config libgtk-3-dev libayatana-appindicator3-dev
 ```
 
-Windows 构建：
+Windows 构建（Git Bash，`GOFIPS140=v1.0.0` 用于避免 Go 1.27 标准库额外的 32 MiB 静态段开销）：
 
 ```bash
-go build -trimpath -mod=readonly -ldflags "-s -w -H=windowsgui" -o isllmalive.exe ./cmd/isllmalive
+GOFIPS140=v1.0.0 CGO_ENABLED=0 go build -trimpath -mod=readonly -ldflags "-s -w -H=windowsgui" -o isllmalive.exe ./cmd/isllmalive
 ```
 
 Linux 或 macOS 构建：
 
 ```bash
-go build -trimpath -mod=readonly -ldflags "-s -w" -o isllmalive ./cmd/isllmalive
+GOFIPS140=v1.0.0 go build -trimpath -mod=readonly -ldflags "-s -w" -o isllmalive ./cmd/isllmalive
 ```
 
 ### 运行
 
-启动可执行文件。首次运行时，IsLLMAlive 会在可执行文件同级目录创建 `config.json`。已有配置不会被覆盖；如果想使用新增的默认 monitor，需要删除或手动编辑现有 `config.json`。
+直接运行上面构建好的可执行文件（例如 `.\isllmalive.exe`）。首次运行时，IsLLMAlive 会在可执行文件同级目录创建 `config.json`。已有配置不会被覆盖；如果想使用新增的默认 monitor，需要删除或手动编辑现有 `config.json`。
 
-本地标准启动路径：
-
-```bash
-go build -o isllmalive.exe ./cmd/isllmalive
-.\isllmalive.exe
-```
+程序默认设置 `GOGC=25` 以降低常驻内存，如需自定义可在启动前通过 `GOGC` 环境变量覆盖。
 
 ### 托盘状态
 
@@ -159,7 +154,7 @@ OpenAI 分组和组件名称于 2026-10-10 从 [OpenAI 官方状态代理 JSON](
 | `API Service` | `https://api.deepseek.com/v1/models` |
 | `Web Chat Service` | `https://chat.deepseek.com` |
 
-直接探测只能推断 `Normal`、`Outage` 或 `Unknown`，不能可靠判断 `Degraded`；RSS 仍是优先数据源。API 地址的可达性不能分别证明 Pro 和 Flash 模型健康。
+直接探测只能推断 `Normal`、`Outage` 或 `Unknown`，不能可靠判断 `Degraded`；RSS 仍是优先数据源。
 
 2026-10-10 实际获取的 RSS 有 33 条事件，均为 `resolved`。`description` 的 `Affected components` 包含带版本号的 Pro API、Flash API、对话服务，以及上传文件和搜索服务。解析按服务角色识别独立词 `Pro`／`Flash`，不匹配品牌前缀或模型版本；`Chat Service`、`Chatservice` 和中文对话标签均可识别。服务归属读取 `Affected components`，不从笼统的“网页/API”标题推断。
 
@@ -183,7 +178,7 @@ IsLLMAlive is a small Go desktop app that watches LLM provider status in the bac
 Use it when you want a low-noise signal for OpenAI, Claude, Google AI, DeepSeek, Z.ai, or another compatible status endpoint without keeping provider status pages open.
 
 ### Disclaimer
-1. This tool is **fully vibe-coded** except for the PRD. It was structured and coded using GPT-5.5@Codex, also planned and coded using Gemini-3.1-pro@Antigravity.
+1. This tool is **fully vibe-coded** except for the PRD. It was structured and coded using GPT-5.5@Codex, also planned and coded using Gemini-3.1-pro and Gemini-4-Neon@Agy(VSCode).
 2. The human developer uses this tool personally.
 3. The developers, both human and LLM, are **not responsible** for any consequences caused by using this tool.
 
@@ -211,28 +206,23 @@ Linux builds need GTK and AppIndicator headers:
 sudo apt-get update && sudo apt-get install -y pkg-config libgtk-3-dev libayatana-appindicator3-dev
 ```
 
-Build on Windows:
+Build on Windows (Git Bash; `GOFIPS140=v1.0.0` avoids Go 1.27's extra 32 MiB static buffer):
 
 ```bash
-go build -trimpath -mod=readonly -ldflags "-s -w -H=windowsgui" -o isllmalive.exe ./cmd/isllmalive
+GOFIPS140=v1.0.0 CGO_ENABLED=0 go build -trimpath -mod=readonly -ldflags "-s -w -H=windowsgui" -o isllmalive.exe ./cmd/isllmalive
 ```
 
 Build on Linux or macOS:
 
 ```bash
-go build -trimpath -mod=readonly -ldflags "-s -w" -o isllmalive ./cmd/isllmalive
+GOFIPS140=v1.0.0 go build -trimpath -mod=readonly -ldflags "-s -w" -o isllmalive ./cmd/isllmalive
 ```
 
 ### Run
 
-Start the executable. On first launch, IsLLMAlive creates `config.json` next to the executable. Existing config files are not overwritten; delete or edit `config.json` if you want newly added default monitors.
+Start the built executable (for example, `.\isllmalive.exe`). On first launch, IsLLMAlive creates `config.json` next to the executable. Existing config files are not overwritten; delete or edit `config.json` if you want newly added default monitors.
 
-Standard local build path:
-
-```bash
-go build -o isllmalive.exe ./cmd/isllmalive
-.\isllmalive.exe
-```
+The app defaults to `GOGC=25` for lower resident memory; set the `GOGC` environment variable if you want to override it.
 
 ### Tray Status
 
@@ -329,7 +319,7 @@ The `deepseek` provider prefers `https://status.deepseek.com/feed.rss`. If the s
 | `API Service` | `https://api.deepseek.com/v1/models` |
 | `Web Chat Service` | `https://chat.deepseek.com` |
 
-Direct probes can infer `Normal`, `Outage`, or `Unknown`, but not reliable `Degraded`; RSS remains the preferred source. API endpoint reachability cannot establish Pro and Flash model health independently.
+Direct probes can infer `Normal`, `Outage`, or `Unknown`, but not reliable `Degraded`; RSS remains the preferred source.
 
 The RSS captured on 2026-10-10 contained 33 incidents, all resolved. Its description's `Affected components` lists versioned Pro API and Flash API labels, chat, file upload, and search services. Parsing identifies the standalone service-role words `Pro`/`Flash`, without matching brand prefixes or model versions; `Chat Service`, `Chatservice`, and Chinese chat labels are recognized. Impact comes from `Affected components`, rather than broad Web/API incident titles.
 
