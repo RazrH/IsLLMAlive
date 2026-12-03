@@ -1,9 +1,6 @@
 package providers
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
 	"isllmalive/internal/config"
 	"net/http"
 	"slices"
@@ -40,11 +37,13 @@ func StateSource(m config.MonitorConfig) Source {
 	}
 	return s
 }
-func hashIdentity(v any) string {
-	data, _ := json.Marshal(v)
-	sum := sha256.Sum256(data)
-	return hex.EncodeToString(sum[:])
+func writeKeyPart(b *strings.Builder, s string) {
+	b.WriteString(strconv.Itoa(len(s)))
+	b.WriteByte(':')
+	b.WriteString(s)
+	b.WriteByte('|')
 }
+
 func monitorBase(m config.MonitorConfig) string {
 	components := m.ComponentNames()
 	for i, c := range components {
@@ -52,11 +51,19 @@ func monitorBase(m config.MonitorConfig) string {
 	}
 	slices.Sort(components)
 	components = slices.Compact(components)
-	return hashIdentity(struct {
-		Source     Source
-		Components []string
-		Name       string
-	}{StateSource(m), components, m.Name})
+	src := StateSource(m)
+	var b strings.Builder
+	writeKeyPart(&b, src.Type)
+	writeKeyPart(&b, src.URL)
+	writeKeyPart(&b, src.Method)
+	writeKeyPart(&b, src.Body)
+	writeKeyPart(&b, m.Name)
+	b.WriteString(strconv.Itoa(len(components)))
+	b.WriteByte('|')
+	for _, c := range components {
+		writeKeyPart(&b, c)
+	}
+	return b.String()
 }
 
 // MonitorKeys preserves identity through ordering, language and notification changes.

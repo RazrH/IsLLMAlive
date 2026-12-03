@@ -132,6 +132,10 @@ func openBrowser(url string) {
 	}
 }
 
+func isChinese(lang string) bool {
+	return strings.HasPrefix(strings.ToLower(lang), "zh")
+}
+
 // TranslateMenu updates the static menu items based on language.
 func TranslateMenu(lang string) {
 	updateMu.Lock()
@@ -139,7 +143,7 @@ func TranslateMenu(lang string) {
 	if btnRefresh == nil {
 		return
 	}
-	if strings.ToLower(lang) == "zh-cn" {
+	if isChinese(lang) {
 		btnRefresh.SetTitle("立即刷新")
 		btnConfig.SetTitle("打开配置文件")
 		btnDiagnostics.SetTitle("打开诊断信息")
@@ -159,7 +163,7 @@ func UpdateToggleNotifyState(enabled bool, lang string) {
 	if btnToggleNotify == nil {
 		return
 	}
-	isZh := strings.ToLower(lang) == "zh-cn"
+	isZh := isChinese(lang)
 	if enabled {
 		if isZh {
 			btnToggleNotify.SetTitle("🔔 系统通知: 开")
@@ -177,7 +181,7 @@ func UpdateToggleNotifyState(enabled bool, lang string) {
 
 // translateStatus returns the localized string for a status.
 func translateStatus(s status.Status, lang string) string {
-	if strings.ToLower(lang) == "zh-cn" {
+	if isChinese(lang) {
 		switch s {
 		case status.Normal:
 			return "正常"
@@ -229,7 +233,7 @@ func Update(results []providers.MonitorResult, lang string) {
 	}
 
 	if len(anomalyMsgs) == 0 {
-		if strings.ToLower(lang) == "zh-cn" {
+		if isChinese(lang) {
 			systray.SetTooltip("全部正常")
 		} else {
 			systray.SetTooltip("All Operational")
@@ -237,6 +241,16 @@ func Update(results []providers.MonitorResult, lang string) {
 	} else {
 		systray.SetTooltip(strings.Join(anomalyMsgs, " | "))
 	}
+
+	urlsMu.Lock()
+	for i := range monitorItems {
+		if i < len(results) {
+			monitorUrls[i] = results[i].StatusPage
+		} else {
+			monitorUrls[i] = ""
+		}
+	}
+	urlsMu.Unlock()
 
 	for i, item := range monitorItems {
 		if i < len(results) {
@@ -252,15 +266,9 @@ func Update(results []providers.MonitorResult, lang string) {
 			}
 			item.SetTitle(fmt.Sprintf("%s %s: %s", emoji, res.Name, translateStatus(res.Status, lang)))
 			item.SetTooltip(monitorTooltip(res, lang))
-			urlsMu.Lock()
-			monitorUrls[i] = res.StatusPage
-			urlsMu.Unlock()
 			item.Show()
 		} else {
 			item.SetTooltip("")
-			urlsMu.Lock()
-			monitorUrls[i] = ""
-			urlsMu.Unlock()
 			item.Hide()
 		}
 	}
@@ -309,7 +317,7 @@ func monitorTooltip(res providers.MonitorResult, lang string) string {
 	}
 	if len(componentLines) > 0 {
 		heading := "Components needing attention:"
-		if strings.ToLower(lang) == "zh-cn" {
+		if isChinese(lang) {
 			heading = "需关注的组件："
 		}
 		lines = append(lines, heading)

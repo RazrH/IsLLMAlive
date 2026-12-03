@@ -198,13 +198,10 @@ func validateURL(value string) error {
 
 // Save writes the current configuration to config.json.
 func (c *Config) Save() error {
-	exePath, err := os.Executable()
+	configPath, err := Path()
 	if err != nil {
-		return fmt.Errorf("failed to get executable path: %w", err)
+		return fmt.Errorf("failed to get config path: %w", err)
 	}
-
-	configDir := filepath.Dir(exePath)
-	configPath := filepath.Join(configDir, "config.json")
 
 	data, err := json.MarshalIndent(c, "", "  ")
 	if err != nil {

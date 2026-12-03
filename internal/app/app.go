@@ -72,7 +72,7 @@ func (a *App) Start() {
 		a.mu.Unlock()
 		a.viewMu.Lock()
 		a.mu.Lock()
-		cfg := cloneConfig(a.cfg)
+		cfg := a.cfg
 		a.mu.Unlock()
 		a.settings(cfg)
 		a.viewMu.Unlock()
@@ -134,9 +134,9 @@ func (a *App) applyConfig(cfg *config.Config) {
 		a.roundCancel()
 	}
 	a.reconcileLocked(cfg)
-	a.cfg = cloneConfig(cfg)
+	current := cloneConfig(cfg)
+	a.cfg = current
 	a.configError = ""
-	current := cloneConfig(a.cfg)
 	results := append([]providers.MonitorResult(nil), a.lastResults...)
 	a.mu.Unlock()
 	a.notifications.Clear()
@@ -175,7 +175,7 @@ func (a *App) coordinate() {
 	running, pending := false, false
 	start := func() {
 		a.mu.Lock()
-		cfg := cloneConfig(a.cfg)
+		cfg := a.cfg
 		version := a.generation
 		ctx, cancel := context.WithCancel(a.ctx)
 		a.roundCancel = cancel
@@ -318,12 +318,6 @@ func notification(r providers.MonitorResult, lang string) notify.Message {
 	}
 	return notify.Message{Key: r.Key, Title: "IsLLMAlive: " + r.Name, Body: body}
 }
-func resolveStatusPage(m config.MonitorConfig, page string) string {
-	if m.StatusPage != "" {
-		return m.StatusPage
-	}
-	return page
-}
 func (a *App) ToggleNotify() {
 	a.viewMu.Lock()
 	defer a.viewMu.Unlock()
@@ -345,14 +339,17 @@ func (a *App) ToggleNotify() {
 
 // Diagnostics returns a text snapshot of the current config and latest poll results.
 func (a *App) Diagnostics() string {
+	runtimeSummary := diagnostics.RuntimeSummary()
+	lastNotifyErr := a.notifications.LastError()
+
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
 	var b strings.Builder
 	fmt.Fprintf(&b, "IsLLMAlive diagnostics\n")
-	b.WriteString(diagnostics.RuntimeSummary())
+	b.WriteString(runtimeSummary)
 	fmt.Fprintf(&b, "Configuration error: %s\n", a.configError)
-	fmt.Fprintf(&b, "Last notification error: %s\n", a.notifications.LastError())
+	fmt.Fprintf(&b, "Last notification error: %s\n", lastNotifyErr)
 	fmt.Fprintf(&b, "Last poll duration: %s\nLast poll HTTP requests: %d\n", a.lastPollDuration, a.lastPollRequests)
 	fmt.Fprintf(&b, "Generated: %s\n", time.Now().Format(time.RFC3339))
 	fmt.Fprintf(&b, "Language: %s\n", a.cfg.Language)

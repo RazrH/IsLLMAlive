@@ -2,7 +2,6 @@ package providers
 
 import (
 	"errors"
-	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -66,5 +65,4 @@ func (e *Engine) CloseIdleConnections() {
 		e.utls.CloseIdleConnections()
 	}
 }
-func (e *Engine) Close()           { e.CloseIdleConnections(); e.keys.invalidate() }
-func responseError(code int) error { return fmt.Errorf("HTTP %d from status source", code) }
+func (e *Engine) Close() { e.CloseIdleConnections(); e.keys.invalidate() }

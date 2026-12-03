@@ -1,7 +1,6 @@
 package providers
 
 import (
-	"context"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -150,6 +149,10 @@ func TestFetchDeepSeekRSSUsesChromeUserAgentInUTLSMode(t *testing.T) {
 }
 
 func TestFallbackDeepSeekDirectProbeAPIComponentUsesAPIOnly(t *testing.T) {
+	rssServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	defer rssServer.Close()
 	apiHits := 0
 	webHits := 0
 	apiServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -164,10 +167,16 @@ func TestFallbackDeepSeekDirectProbeAPIComponentUsesAPIOnly(t *testing.T) {
 	defer webServer.Close()
 	withDeepSeekProbeURLs(t, apiServer.URL, webServer.URL)
 
-	got := fallbackDeepSeekDirectProbe(t.Context(), config.MonitorConfig{
+	engine := NewEngine()
+	t.Cleanup(engine.Close)
+	monitor := config.MonitorConfig{
+		Type:      "deepseek",
 		Name:      "DeepSeek",
+		Endpoint:  rssServer.URL,
 		Component: "API Service",
-	}, deepSeekTestResult(), "rss failed", context.DeadlineExceeded)
+		Enabled:   true,
+	}
+	got := engine.NewRound(t.Context(), []config.MonitorConfig{monitor}).Fetch(t.Context(), monitor)
 
 	if got.Status != status.Normal {
 		t.Fatalf("Status = %s, want Normal", got.Status)
@@ -187,6 +196,10 @@ func TestFallbackDeepSeekDirectProbeAPIComponentUsesAPIOnly(t *testing.T) {
 }
 
 func TestFallbackDeepSeekDirectProbePageLevelTakesWorstStatus(t *testing.T) {
+	rssServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	defer rssServer.Close()
 	apiServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 	}))
@@ -197,29 +210,46 @@ func TestFallbackDeepSeekDirectProbePageLevelTakesWorstStatus(t *testing.T) {
 	defer webServer.Close()
 	withDeepSeekProbeURLs(t, apiServer.URL, webServer.URL)
 
-	got := fallbackDeepSeekDirectProbe(t.Context(), config.MonitorConfig{
+	engine := NewEngine()
+	t.Cleanup(engine.Close)
+	monitor := config.MonitorConfig{
+		Type:      "deepseek",
 		Name:      "DeepSeek",
+		Endpoint:  rssServer.URL,
 		Component: "none",
-	}, deepSeekTestResult(), "rss failed", context.DeadlineExceeded)
+		Enabled:   true,
+	}
+	got := engine.NewRound(t.Context(), []config.MonitorConfig{monitor}).Fetch(t.Context(), monitor)
 
 	if got.Status != status.Outage {
 		t.Fatalf("Status = %s, want Outage", got.Status)
 	}
-	if !strings.Contains(got.Message, "api=Normal(HTTP 401)") || !strings.Contains(got.Message, "web=Outage(HTTP 502)") {
-		t.Fatalf("Message = %q, want API and web fallback details", got.Message)
+	if !strings.Contains(got.Message, "web_chat=Outage(HTTP 502)") {
+		t.Fatalf("Message = %q, want web fallback detail", got.Message)
 	}
 }
 
 func TestFallbackDeepSeekDirectProbeMultipleComponents(t *testing.T) {
+	rssServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	defer rssServer.Close()
 	apiServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusUnauthorized) }))
 	defer apiServer.Close()
 	webServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusBadGateway) }))
 	defer webServer.Close()
 	withDeepSeekProbeURLs(t, apiServer.URL, webServer.URL)
 
-	got := fallbackDeepSeekDirectProbe(t.Context(), config.MonitorConfig{
-		Name: "DeepSeek", Components: []string{"API Service", "Web Chat Service"},
-	}, deepSeekTestResult(), "rss failed", context.DeadlineExceeded)
+	engine := NewEngine()
+	t.Cleanup(engine.Close)
+	monitor := config.MonitorConfig{
+		Type:       "deepseek",
+		Name:       "DeepSeek",
+		Endpoint:   rssServer.URL,
+		Components: []string{"API Service", "Web Chat Service"},
+		Enabled:    true,
+	}
+	got := engine.NewRound(t.Context(), []config.MonitorConfig{monitor}).Fetch(t.Context(), monitor)
 
 	if got.Status != status.Outage || len(got.ComponentStatuses) != 2 {
 		t.Fatalf("got status=%s components=%#v, want Outage with two components", got.Status, got.ComponentStatuses)

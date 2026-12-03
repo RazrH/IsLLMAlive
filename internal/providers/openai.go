@@ -108,7 +108,7 @@ func evaluateOAIComponents(selection string, components []oaiComponent, affected
 		componentStatus := status.Normal
 		componentMessage := "operational"
 		if rawStatus, affected := affectedMap[component.ID]; affected {
-			componentStatus = mapOAIStatus(rawStatus)
+			componentStatus = mapComponentStatus(rawStatus)
 			componentMessage = rawStatus
 		}
 		hasUnknown = hasUnknown || componentStatus == status.Unknown
@@ -131,17 +131,4 @@ func evaluateOAIComponents(selection string, components []oaiComponent, affected
 		message = strings.Join(abnormal, "; ")
 	}
 	return ComponentStatus{Name: selection, Status: worstStatus, Message: message}
-}
-
-func mapOAIStatus(oaiStatusStr string) status.Status {
-	switch oaiStatusStr {
-	case "operational":
-		return status.Normal
-	case "degraded_performance", "partial_outage":
-		return status.Degraded
-	case "major_outage", "under_maintenance":
-		return status.Outage
-	default:
-		return status.Unknown
-	}
 }

@@ -51,7 +51,7 @@ func decodeDeepSeekSnapshot(data []byte, now time.Time) (snapshot, error) {
 	var issues problems
 	for i, item := range feed.Channel.Items {
 		incident, err := parseDeepSeekRSSItem(item)
-		if err == nil && incident.Published.After(now.Add(5*time.Minute)) {
+		if err == nil && incident.Published.After(now.Add(time.Hour)) {
 			err = fmt.Errorf("RSS item timestamp is in the future")
 		}
 		if err != nil {

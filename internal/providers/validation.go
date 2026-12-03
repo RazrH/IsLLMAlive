@@ -62,7 +62,7 @@ func evaluateOpenAI(data oaiProxyResponse, monitor config.MonitorConfig, result 
 	parts := make([]ComponentStatus, 0, len(affected)+1)
 	parts = append(parts, ComponentStatus{Name: "page", Status: status.Normal, Message: "operational"})
 	for _, c := range s.AffectedComponents {
-		parts = append(parts, ComponentStatus{Name: c.ComponentID, Status: mapOAIStatus(c.Status), Message: c.Status})
+		parts = append(parts, ComponentStatus{Name: c.ComponentID, Status: mapComponentStatus(c.Status), Message: c.Status})
 	}
 	for _, incident := range s.OngoingIncidents {
 		state := status.Unknown

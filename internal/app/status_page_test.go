@@ -4,24 +4,25 @@ import (
 	"testing"
 
 	"isllmalive/internal/config"
+	"isllmalive/internal/providers"
 )
 
-func TestResolveStatusPageUsesConfiguredURLWhenPresent(t *testing.T) {
-	monitor := config.MonitorConfig{StatusPage: "https://example.com/status"}
+func TestStatusPageUsesConfiguredURLWhenPresent(t *testing.T) {
+	monitor := config.MonitorConfig{Type: "openai", StatusPage: "https://example.com/status"}
 
-	got := resolveStatusPage(monitor, "https://provider.example/status")
+	got := providers.CompleteResult(monitor, "", providers.MonitorResult{StatusPage: "https://provider.example/status"})
 
-	if got != monitor.StatusPage {
-		t.Fatalf("resolveStatusPage() = %q, want configured URL %q", got, monitor.StatusPage)
+	if got.StatusPage != monitor.StatusPage {
+		t.Fatalf("StatusPage = %q, want configured URL %q", got.StatusPage, monitor.StatusPage)
 	}
 }
 
-func TestResolveStatusPageKeepsProviderDefaultWhenConfigIsEmpty(t *testing.T) {
+func TestStatusPageKeepsProviderDefaultWhenConfigIsEmpty(t *testing.T) {
 	providerURL := "https://provider.example/status"
 
-	got := resolveStatusPage(config.MonitorConfig{}, providerURL)
+	got := providers.CompleteResult(config.MonitorConfig{Type: "openai"}, "", providers.MonitorResult{StatusPage: providerURL})
 
-	if got != providerURL {
-		t.Fatalf("resolveStatusPage() = %q, want provider URL %q", got, providerURL)
+	if got.StatusPage != providerURL {
+		t.Fatalf("StatusPage = %q, want provider URL %q", got.StatusPage, providerURL)
 	}
 }

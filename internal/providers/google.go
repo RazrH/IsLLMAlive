@@ -133,10 +133,3 @@ func parseGoogleIncident(raw any) (status.Status, string, []float64, bool, error
 	}
 	return mapped, title, components, code == 4, nil
 }
-
-func failSafe(result MonitorResult, reason string) MonitorResult {
-	result.Status = status.Unknown
-	result.Message = "Format error: " + reason
-	result.Err = fmt.Errorf("google format changed: %s", reason)
-	return result
-}

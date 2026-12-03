@@ -56,8 +56,11 @@ func command(ctx context.Context, platform, title, message string) (*exec.Cmd, e
 
 // Send treats upstream text only as data and bounds execution by the parent and five seconds.
 func Send(ctx context.Context, title, message string) error {
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
+	if _, hasDeadline := ctx.Deadline(); !hasDeadline {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, 5*time.Second)
+		defer cancel()
+	}
 	cmd, err := command(ctx, runtime.GOOS, title, message)
 	if err != nil {
 		return err

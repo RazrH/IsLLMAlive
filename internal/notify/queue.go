@@ -60,7 +60,11 @@ func (q *Queue) run() {
 				break
 			}
 			key := q.order[0]
+			q.order[0] = ""
 			q.order = q.order[1:]
+			if len(q.order) == 0 {
+				q.order = nil
+			}
 			m := q.pending[key]
 			delete(q.pending, key)
 			ctx, cancel := context.WithTimeout(q.ctx, 5*time.Second)
@@ -81,9 +85,6 @@ func (q *Queue) Stop() {
 	q.cancel()
 	<-q.done
 	q.mu.Lock()
-	if q.activeCancel != nil {
-		q.activeCancel()
-	}
 	clear(q.pending)
 	q.order = nil
 	q.mu.Unlock()
