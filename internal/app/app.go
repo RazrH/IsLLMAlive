@@ -9,6 +9,7 @@ import (
 	"isllmalive/internal/providers"
 	"isllmalive/internal/status"
 	"isllmalive/internal/tray"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -221,6 +222,9 @@ func (a *App) coordinate() {
 				}
 				pending = false
 				start()
+			} else {
+				a.engine.CloseIdleConnections()
+				debug.FreeOSMemory()
 			}
 		}
 	}

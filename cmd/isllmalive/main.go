@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"runtime/debug"
 
 	"isllmalive/internal/app"
 	"isllmalive/internal/config"
@@ -23,6 +24,9 @@ var (
 )
 
 func main() {
+	if os.Getenv("GOGC") == "" {
+		debug.SetGCPercent(25)
+	}
 	flag.StringVar(&profileDir, "profile-dir", "", "write local heap/allocs/goroutine profiles when opening diagnostics")
 	flag.Parse()
 	var err error
