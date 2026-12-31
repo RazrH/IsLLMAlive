@@ -14,7 +14,35 @@ type googleIncident struct {
 	title      string
 	components []float64
 	resolved   bool
+	allTiers   bool
+	paidTier   bool
+	freeTier   bool
 }
+
+func (inc googleIncident) matchesTier(t googleTier) bool {
+	if t == googleTierAll || inc.allTiers {
+		return true
+	}
+	switch t {
+	case googleTierPaid:
+		return inc.paidTier
+	case googleTierFree:
+		return inc.freeTier
+	default:
+		return false
+	}
+}
+
+func (inc googleIncident) displayTitle() string {
+	if !inc.allTiers && inc.freeTier && !inc.paidTier {
+		return inc.title + " [Free Tier Only]"
+	}
+	if !inc.allTiers && inc.paidTier && !inc.freeTier {
+		return inc.title + " [Paid Tier Only]"
+	}
+	return inc.title
+}
+
 type googleSnapshot struct {
 	incidents []googleIncident
 	invalid   error
@@ -35,12 +63,15 @@ func decodeGoogleSnapshot(raw []any) (snapshot, error) {
 	s := googleSnapshot{incidents: make([]googleIncident, 0, len(records))}
 	var issues problems
 	for i, raw := range records {
-		severity, title, components, resolved, err := parseGoogleIncident(raw)
-		if err != nil {
-			issues.add(fmt.Errorf("incident %d: %w", i, err))
+		inc, warnErr, fatalErr := parseGoogleIncident(raw)
+		if fatalErr != nil {
+			issues.add(fmt.Errorf("incident %d: %w", i, fatalErr))
 			continue
 		}
-		s.incidents = append(s.incidents, googleIncident{severity, title, components, resolved})
+		if warnErr != nil {
+			issues.add(fmt.Errorf("incident %d: %w", i, warnErr))
+		}
+		s.incidents = append(s.incidents, inc)
 	}
 	s.invalid = issues.err()
 	return s, nil
@@ -49,26 +80,26 @@ func (s googleSnapshot) evaluate(m config.MonitorConfig, b MonitorResult) Monito
 	if names := m.ComponentNames(); len(names) > 0 {
 		components := make([]ComponentStatus, 0, len(names))
 		for _, name := range names {
-			id := mapGoogleComponent(name)
+			target, ok := parseGoogleSelector(name)
 			r := MonitorResult{Status: status.Unknown}
-			if id < 0 {
+			if !ok {
 				r.Err = fmt.Errorf("unsupported Google component %q", name)
 				r.Message = r.Err.Error()
 			} else {
-				r = s.forComponent(id)
+				r = s.forTarget(target)
 			}
 			b.Err = errors.Join(b.Err, r.Err)
 			components = append(components, ComponentStatus{Name: name, Status: r.Status, Message: r.Message})
 		}
 		return aggregateComponentStatuses(b, components)
 	}
-	result := s.forComponent(-1)
+	result := s.forTarget(googleTarget{componentID: -1, tier: googleTierAll})
 	b.Status = result.Status
 	b.Message = result.Message
 	b.Err = result.Err
 	return b
 }
-func (s googleSnapshot) forComponent(id float64) MonitorResult {
+func (s googleSnapshot) forTarget(target googleTarget) MonitorResult {
 	r := MonitorResult{Status: status.Normal, Message: "operational"}
 	var issues problems
 	issues.add(s.invalid)
@@ -77,20 +108,22 @@ func (s googleSnapshot) forComponent(id float64) MonitorResult {
 		if inc.resolved {
 			continue
 		}
-		if id != -1 {
+		if target.componentID != -1 {
 			if inc.components == nil {
 				issues.add(fmt.Errorf("incident components missing"))
 				continue
 			}
-			found := slices.Contains(inc.components, id)
-			if !found {
+			if !slices.Contains(inc.components, target.componentID) {
 				continue
 			}
+		}
+		if !inc.matchesTier(target.tier) {
+			continue
 		}
 		if inc.severity > r.Status {
 			r.Status = inc.severity
 		}
-		titles = append(titles, inc.title)
+		titles = append(titles, inc.displayTitle())
 	}
 	if len(titles) > 0 {
 		r.Message = strings.Join(titles, ", ")

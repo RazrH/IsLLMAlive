@@ -111,7 +111,7 @@ GOFIPS140=v1.0.0 go build -trimpath -mod=readonly -ldflags "-s -w" -o isllmalive
 | --- | --- |
 | OpenAI (`openai`) | 见下方按官方状态页分组的推荐配置值。 |
 | Anthropic (`statuspage`) | `claude.ai`, `Claude Console (platform.claude.com)`, `Claude API (api.anthropic.com)`, `Claude Code`, `Claude Cowork`, `Claude for Government`, `Claude Platform on AWS`, `Claude in Microsoft Foundry`, `Claude Models on Google Cloud (Anthropic managed)`, `Claude on Cloud Platforms` |
-| Google (`google`) | `api`, `multimodal live api`, `google ai studio` |
+| Google (`google`) | `api`, `multimodal live api`, `google ai studio`；各组件及页面级均支持 `(Paid Tier)` / `(Free Tier)` 分层（如 `API (Paid Tier)`、`paid api`、`free api`、`paid`、`free`）。 |
 | DeepSeek (`deepseek`) | `Pro API`, `Flash API`, `Web Chat Service`；`API Service` 兼容聚合全部 API。 |
 | Kimi (`statuspage`) | `Kimi`, `Website`, `Open API`, `API Service`, `Open Platform Portal`, `SaaS`, `Sign In / Sign Up`, `File uploads`, `Search`, `Model`, `Vision Model`, `Thinking Model`, `Text Model`, `Research Model`, `K2 Model`, `Agentic Model` |
 | Minimax (`statuspage`) | `Large Language Models (LLM)`, `Text-to-Speech`, `Video Generation`, `Music Generation` |
@@ -134,15 +134,19 @@ OpenAI 分组和组件名称于 2026-12-31 从 [OpenAI 官方状态代理 JSON](
 
 #### Google 组件及返回字段
 
-2026-12-31 实际调用 [Google AI Studio 状态页](https://aistudio.google.com/status) 使用的 `MakerSuiteService/ListIncidentsHistory` 接口，返回 65 条历史事件，组件 ID 仍为 `1/2/3`；本次所有事件的最后更新均为已解决，现有三个配置值解析正常。该事件历史接口不包含页面上的 Paid Tier (`CRITICAL`) / Free Tier (`SHEDDABLE`) 区分字段，因此当前不会分别监控付费与免费层级。
+2026-12-31 实际调用 [Google AI Studio 状态页](https://aistudio.google.com/status) 使用的 `MakerSuiteService/ListIncidentsHistory` 接口（页面前端 `Zg7ntb.js` 唯一 `$rpc` 调用），返回 65 条历史事件，组件 ID 为 `1/2/3`，所有事件最后更新均为已解决。Paid Tier (`CRITICAL`) 与 Free Tier (`SHEDDABLE`) 区分位于每条事件数组 `[6]`（protobuf field 7 `affected_tiers`）；当历史事件不包含该字段（当前 65 条均为 `len=6`）时，按 Google 前端规则视为同时影响付费与免费层级。
 
-| `components` 配置值 | 接口组件 ID | 监控范围 |
-| --- | --- | --- |
-| `api` | 1 | Gemini API |
-| `multimodal live api` | 2 | Live API |
-| `google ai studio` | 3 | Google AI Studio |
+| `components` 配置值 | 监控范围 |
+| --- | --- |
+| `none`（或省略） | 页面级全部组件、全部层级（`ALL`） |
+| `api` / `multimodal live api` / `google ai studio` | 对应组件（ID `1/2/3`）的全部层级 |
+| `paid` / `free` | 页面级全部组件的付费层（`CRITICAL`）/ 免费层（`SHEDDABLE`） |
+| `<组件> (Paid Tier)` / `<组件> (Free Tier)` | 指定组件的付费层 / 免费层（例如 `API (Paid Tier)`、`Google AI Studio (Free Tier)`） |
+| `paid <组件>` / `free <组件>` | 简写别名（例如 `paid api`、`free api`、`paid multimodal live api`） |
 
-这些是客户端支持的配置值，忽略大小写和两端空白，不是模型名称，也不是从事件标题做关键词匹配。接口返回位置数组：`raw[0][0]` 是事件列表；每条事件的 `[1]` 是标题、`[2]` 是严重度（1=性能下降，2=中断）、`[3]` 是状态更新数组、`[5]` 是受影响组件 ID 数组。最后更新的 `[0]` 为 4 时表示已解决；组件过滤读取 `[5]`，而不是标题或旧的单值字段 `[4]`。本次未发现匹配 ID 或数组结构变化；该页面内部接口将来仍可能改变，无法解释的数据不会被当作正常；已确认的异常仍保留。
+同时兼容 `paid tier`、`billed`、`billed tier`、`billed / paid tier (critical)`、`free tier`、`free tier (sheddable)` 等完整写法（忽略大小写与多余空白，不做宽松子串匹配）。这些是客户端支持的配置值，不是模型名称，也不是从事件标题做关键词匹配。
+
+接口返回位置数组：`raw[0][0]` 是事件列表；每条事件的 `[1]` 是标题、`[2]` 是严重度（1=性能下降，2=中断）、`[3]` 是状态更新数组（状态码 `1..5`，最后更新的 `[0]` 为 4 时表示已解决，5 为持续更新）、`[5]` 是受影响组件 ID 数组（`1=API`, `2=Multimodal Live API`, `3=Google AI Studio`）、`[6]` 是受影响层级数组（`0=Unspecified`, `1=All Tiers`, `2=Billed/Paid Tier (CRITICAL)`, `3=Free Tier (SHEDDABLE)`）。`[6]` 缺失、为空或包含 `0`/`1` 时同时影响付费与免费层级；仅 `[3]` 的事件不会污染仅监控 Paid Tier 的 monitor（仅 `[2]` 同理），消息会自动附加 `[Free Tier Only]` 或 `[Paid Tier Only]` 标记。遇到无法解释或未知枚举值时保留已确认异常并返回 `Unknown` 诊断，不会误报正常。
 
 ### DeepSeek 说明
 
@@ -275,7 +279,7 @@ Component filtering is not supported for `apiget` monitors.
 | --- | --- |
 | OpenAI (`openai`) | See the recommended values grouped by the official status page below. |
 | Anthropic (`statuspage`) | `claude.ai`, `Claude Console (platform.claude.com)`, `Claude API (api.anthropic.com)`, `Claude Code`, `Claude Cowork`, `Claude for Government`, `Claude Platform on AWS`, `Claude in Microsoft Foundry`, `Claude Models on Google Cloud (Anthropic managed)`, `Claude on Cloud Platforms` |
-| Google (`google`) | `api`, `multimodal live api`, `google ai studio` |
+| Google (`google`) | `api`, `multimodal live api`, `google ai studio`; each component and page level also support `(Paid Tier)` / `(Free Tier)` (for example `API (Paid Tier)`, `paid api`, `free api`, `paid`, `free`). |
 | DeepSeek (`deepseek`) | `Pro API`, `Flash API`, `Web Chat Service`; `API Service` combines all APIs for compatibility. |
 | Kimi (`statuspage`) | `Kimi`, `Website`, `Open API`, `API Service`, `Open Platform Portal`, `SaaS`, `Sign In / Sign Up`, `File uploads`, `Search`, `Model`, `Vision Model`, `Thinking Model`, `Text Model`, `Research Model`, `K2 Model`, `Agentic Model` |
 | Minimax (`statuspage`) | `Large Language Models (LLM)`, `Text-to-Speech`, `Video Generation`, `Music Generation` |
@@ -298,15 +302,19 @@ Configuration matches component names or existing `Group/Component` names, ignor
 
 #### Google Components and Response Fields
 
-On 2026-12-31, the `MakerSuiteService/ListIncidentsHistory` endpoint used by the [Google AI Studio status page](https://aistudio.google.com/status) returned 65 historical incidents. Component IDs remain `1/2/3`; all latest updates in this capture were resolved, and the three existing configuration values parsed successfully. This incident-history endpoint does not carry the page's Paid Tier (`CRITICAL`) vs Free Tier (`SHEDDABLE`) distinction, so paid and free tiers are not monitored separately.
+On 2026-12-31, the `MakerSuiteService/ListIncidentsHistory` endpoint used by the [Google AI Studio status page](https://aistudio.google.com/status) (the sole `$rpc` call in frontend chunk `Zg7ntb.js`) returned 65 historical incidents. Component IDs remain `1/2/3`, and all latest updates were resolved. The Paid Tier (`CRITICAL`) vs Free Tier (`SHEDDABLE`) distinction is carried in incident element `[6]` (protobuf field 7 `affected_tiers`); when omitted (all 65 current records have length 6), Google's frontend treats the incident as affecting both tiers.
 
-| `components` value | Response component ID | Scope |
-| --- | --- | --- |
-| `api` | 1 | Gemini API |
-| `multimodal live api` | 2 | Live API |
-| `google ai studio` | 3 | Google AI Studio |
+| `components` value | Scope |
+| --- | --- |
+| `none` (or omitted) | Page level, all components and all tiers (`ALL`) |
+| `api` / `multimodal live api` / `google ai studio` | Corresponding component (ID `1/2/3`), all tiers |
+| `paid` / `free` | Page level across all components for Paid (`CRITICAL`) / Free (`SHEDDABLE`) tier |
+| `<component> (Paid Tier)` / `<component> (Free Tier)` | Specific component filtered to Paid / Free tier (for example `API (Paid Tier)`, `Google AI Studio (Free Tier)`) |
+| `paid <component>` / `free <component>` | Shorthand aliases (for example `paid api`, `free api`, `paid multimodal live api`) |
 
-These are supported client configuration values, ignoring case and surrounding whitespace, rather than model names or incident-title keywords. The response uses positional arrays: `raw[0][0]` is the incident list; incident `[1]` is the title, `[2]` severity (1=degraded, 2=outage), `[3]` the update list, and `[5]` the affected component-ID array. The last update's `[0]` equals 4 when resolved. Filtering uses `[5]`, not the title or the older single-value field `[4]`. No ID or array-layout change was found in this capture; the internal page endpoint may still change; uninterpretable data is not assumed healthy, while confirmed faults remain visible.
+Additional exact aliases such as `paid tier`, `billed`, `billed tier`, `billed / paid tier (critical)`, `free tier`, and `free tier (sheddable)` are also accepted (case-insensitive with collapsed whitespace; no loose substring matching). These are client selectors rather than model names or title-keyword matching.
+
+The response uses positional arrays: `raw[0][0]` is the incident list; incident `[1]` is the title, `[2]` severity (1=degraded, 2=outage), `[3]` the update list (state codes `1..5`; last update `[0]==4` means resolved, `5` is an ongoing update), `[5]` affected component IDs (`1=API`, `2=Multimodal Live API`, `3=Google AI Studio`), and `[6]` affected tiers (`0=Unspecified`, `1=All Tiers`, `2=Billed/Paid Tier (CRITICAL)`, `3=Free Tier (SHEDDABLE)`). Missing, empty, `0`, or `1` tier values affect both tiers. A `[3]`-only incident does not pollute Paid Tier monitors (and vice versa), and single-tier incidents append `[Free Tier Only]` or `[Paid Tier Only]` to the message. Unknown or malformed enums preserve confirmed faults while reporting `Unknown` with diagnostics rather than assuming healthy.
 
 ### DeepSeek Notes
 
