@@ -1,17 +1,22 @@
 # Development and verification
 
-Use **Go 1.27.5** (go.mod is also the CI toolchain source). Keep third-party versions unchanged unless an audit or measurement justifies an update.
+Use **Go 1.27.5** (`go.mod` is the source of truth for local builds and CI).
 
-## Dependencies and standard startup
+## Dependencies and startup
 
-- Windows: Go + Git. Normal release builds use CGO_ENABLED=0 and need no C compiler. A Windows race build additionally needs a compatible GCC; neither the current Windows environment nor WSL has one.
-- Linux: Go, GCC, pkg-config, libgtk-3-dev, libayatana-appindicator3-dev; a desktop session is needed for native tray verification.
-- macOS: Go and Xcode command-line tools; follow the deployment target required by the tray library.
-- No Node.js, Python or browser runtime is needed by this application.
+- **Windows**: Go and Git. Release builds use `CGO_ENABLED=0` and require no C compiler; running `-race` on Windows requires a compatible GCC toolchain.
+- **Linux**: Go, GCC, `pkg-config`, `libgtk-3-dev`, and `libayatana-appindicator3-dev` (plus a desktop session for native tray testing).
+- **macOS**: Go and Xcode Command Line Tools.
 
-Build with `GOFIPS140=v1.0.0 go build -o isllmalive.exe ./cmd/isllmalive`, then launch the binary. It reads config.json next to itself. Use a dedicated temporary directory for tests; never delete or overwrite the real user configuration to exercise defaults.
+Build and run locally:
 
-## Checks
+```sh
+GOFIPS140=v1.0.0 go build -o isllmalive.exe ./cmd/isllmalive
+```
+
+The binary reads `config.json` from its own directory. Run default-config checks inside an isolated temporary directory so any existing `config.json` remains intact.
+
+## Checks and release builds
 
 ```sh
 export GOFIPS140=v1.0.0 GODEBUG=fips140=off
@@ -20,35 +25,43 @@ go test -count=1 -mod=readonly ./...
 go vet -mod=readonly ./...
 go mod tidy -diff
 go run golang.org/x/vuln/cmd/govulncheck@v1.7.0 -show verbose ./...
-# Linux with development packages:
+# Linux (or environment with CGO + C toolchain):
 go test -race -count=1 -mod=readonly ./...
 ```
 
-Windows release parameters: `GOFIPS140=v1.0.0 CGO_ENABLED=0 go build -trimpath -mod=readonly -ldflags "-s -w -H=windowsgui" -o isllmalive.exe ./cmd/isllmalive` (set the environment variable using the syntax of your shell).
-This session uses `-buildvcs=false` only for local sandbox checks because sandbox Git ownership differs; CI and standard release builds retain VCS metadata.
+Windows release build (set environment variables using your shell's syntax):
 
-PR/push checks cover format, tests, vet, module hygiene, vulnerability scanning and Linux race. Existing cross-platform release builds remain separate. Merely adding the workflow does not mean remote CI ran.
+```sh
+GOFIPS140=v1.0.0 CGO_ENABLED=0 go build -trimpath -mod=readonly -ldflags "-s -w -H=windowsgui" -o isllmalive.exe ./cmd/isllmalive
+```
 
-The supported Go Cryptographic Module v1.0.0 avoids the 32 MiB static DRBG scratch buffer in the current standard library. Use Go 1.27.5 for the standard-library security fixes. go.mod keeps FIPS mode off by default; HTTPS certificate checks and secure randomness remain enabled. GOFIPS140=off builds remain available as a comparison. Frozen modules may lack newer cryptography APIs, so repeat compatibility checks when changing providers or toolchains.
+The `Checks` workflow runs formatting, tests, `vet`, module hygiene, `govulncheck`, and Linux `-race`; cross-platform release artifacts are built separately by the `Build and Release` workflow on version tags.
 
-## Diagnostics and performance
+Building with `GOFIPS140=v1.0.0` (Go Cryptographic Module v1.0.0) avoids Go 1.27's 32 MiB static DRBG buffer. `go.mod` keeps FIPS mode off at runtime (`godebug fips140=off`) while preserving standard TLS certificate checks and cryptographic randomness. Because frozen crypto modules expose a fixed API surface, re-run compatibility checks whenever upgrading providers or Go versions.
 
-Opening diagnostics includes live-heap metrics, runtime memory, goroutine count, last round duration and HTTP request count. `--profile-dir <directory>` explicitly enables local heap/allocs/goroutine pprof files when diagnostics is opened. No debug HTTP port is exposed. Profiles can contain sensitive process data; keep them private. No forced GC or working-set trimming is used.
+## Diagnostics and profiling
 
-See plans/performance-baseline.md for reproducible parser/icon benchmarks. These are temporary allocations, not process working set. The original <10MB target is still unmet. Windows 5-monitor and 20-monitor release builds each require 24h sampling of private working set, private bytes, live heap, peaks, CPU and refresh latency before acceptance; GUI and shutdown behavior must be checked separately.
+- **Default memory tuning**: The app defaults to `GOGC=25` (overridable via the `GOGC` environment variable). After each quiescent polling round, it closes idle HTTP connections and calls `debug.FreeOSMemory()`.
+- **Diagnostics report**: Selecting **Open Diagnostics** from the tray menu writes `diagnostics.txt` next to `config.json`, containing live heap/runtime memory metrics, goroutine count, last poll duration, HTTP request count, and per-monitor status and errors.
+- **On-demand pprof export**: Passing `--profile-dir <dir>` writes local `heap`, `allocs`, and `goroutine` pprof files to `<dir>` whenever diagnostics are opened. Keep exported profiles private, since heap snapshots may contain process data.
+- **Automated sampling**: Passing `--metrics-file <new-file.jsonl>`, `--metrics-interval <duration>` (default `30s`), and optional `--run-for <duration>` writes periodic JSONL diagnostics to a new local file and exits cleanly after the requested duration.
 
-## Dependency audit scope
+Use `go test -bench=. -benchmem ./...` to measure parser and icon allocation behavior, and profile resident working set directly on a running release binary.
 
-The module tidy baseline found no unused direct or indirect dependency. uTLS and its compression/crypto dependencies are still used. The initial reachable-symbol govulncheck scan found no reachable vulnerability, but reported vulnerabilities in uncalled imported code/modules. This is not a full security guarantee; see [the recorded advisory list](plans/dependency-audit.md) and review dependency changes separately.
+## Dependencies and conventions
 
-## References
+Direct dependencies are `github.com/fsnotify/fsnotify`, `github.com/getlantern/systray`, `github.com/refraction-networking/utls`, and `golang.org/x/sys`. Run `go mod tidy -diff` and `govulncheck` when updating dependencies or the Go toolchain.
+
+### Conventions
+
+- Root application context uses `context.Background()`; tests use `t.Context()`.
+- Worker batches use `sync.WaitGroup.Go`.
+- Component aggregation uses explicit severity logic where confirmed faults take precedence over `Unknown`, and `Unknown` takes precedence over `Normal`.
+
+### References
 
 - [Effective Go](https://go.dev/doc/effective_go)
 - [Go 1.24: testing.Context and B.Loop](https://go.dev/doc/go1.24)
 - [Go 1.25: WaitGroup.Go](https://go.dev/doc/go1.25)
 - [Modern Go guidelines](https://github.com/JetBrains/go-modern-guidelines)
 - [Go vulnerability checking](https://pkg.go.dev/golang.org/x/vuln/cmd/govulncheck)
-
-The root application context intentionally uses context.Background. Tests use t.Context; WaitGroup.Go is used for worker batches. Explicit severity logic is retained because partial Unknown is not equivalent to numeric max.
-
-Long-run sampling: see [Windows validation](plans/windows-validation.md). Explicit options `--metrics-file`, `--metrics-interval` and `--run-for` enable private JSONL sampling and automatic exit; defaults leave sampling off and normal lifetime unchanged.
