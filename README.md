@@ -110,7 +110,7 @@ GOFIPS140=v1.0.0 go build -trimpath -mod=readonly -ldflags "-s -w" -o isllmalive
 | Provider | 组件 |
 | --- | --- |
 | OpenAI (`openai`) | 见下方按官方状态页分组的推荐配置值。 |
-| Anthropic (`statuspage`) | `claude.ai`, `Claude Console (platform.claude.com)`, `Claude API (api.anthropic.com)`, `Claude Code`, `Claude Cowork`, `Claude for Government` |
+| Anthropic (`statuspage`) | `claude.ai`, `Claude Console (platform.claude.com)`, `Claude API (api.anthropic.com)`, `Claude Code`, `Claude Cowork`, `Claude for Government`, `Claude Platform on AWS`, `Claude in Microsoft Foundry`, `Claude Models on Google Cloud (Anthropic managed)`, `Claude on Cloud Platforms` |
 | Google (`google`) | `api`, `multimodal live api`, `google ai studio` |
 | DeepSeek (`deepseek`) | `Pro API`, `Flash API`, `Web Chat Service`；`API Service` 兼容聚合全部 API。 |
 | Kimi (`statuspage`) | `Kimi`, `Website`, `Open API`, `API Service`, `Open Platform Portal`, `SaaS`, `Sign In / Sign Up`, `File uploads`, `Search`, `Model`, `Vision Model`, `Thinking Model`, `Text Model`, `Research Model`, `K2 Model`, `Agentic Model` |
@@ -122,20 +122,19 @@ OpenAI 支持 `分组/组件` 限定名，但唯一组件推荐直接写组件�
 
 | 官方分组 | `components` 推荐配置值 |
 | --- | --- |
-| APIs | `Chat Completions`, `Responses`, `Agents`, `Decisions`, `Fine-tuning`, `Embeddings`, `Images`, `Batch`, `Audio`, `Moderations`, `Realtime`, `Files`, `APIs/Login` |
-| ChatGPT | `Conversations`, `ChatGPT/Login`, `ChatGPT Work`, `Codex in ChatGPT Desktop`, `Compliance API`, `Search`, `File uploads`, `Voice mode`, `GPTs`, `Image Generation`, `Deep Research`, `Agent`, `dots`, `Space`, `Sites`, `Connectors/Apps` |
-| Codex | `Codex Web`, `Codex API`, `CLI`, `VS Code extension` |
+| APIs | `Chat Completions`, `Responses`, `Agents`, `Decisions`, `Fine-tuning`, `Embeddings`, `Images`, `Batch`, `Audio`, `Moderations`, `Realtime`, `Files`, `APIs/Login`, `Live` |
+| ChatGPT | `Conversations`, `ChatGPT/Login`, `ChatGPT Work`, `Codex in ChatGPT Desktop`, `Compliance API`, `Search`, `File uploads`, `Voice mode`, `Image Generation`, `Deep Research`, `Agent`, `Dots`, `Space`, `Sites`, `Plugins` |
+| Codex | `Codex on Web`, `Codex API`, `CLI`, `VS Code extension` |
 | FedRAMP | `FedRAMP` |
 | Ads Platform | `Ads Manager`, `Ads API` |
-| 未列入当前分组 | `ChatGPT Atlas`（使用未限定名） |
 
-OpenAI 分组和组件名称于 2026-10-10 从 [OpenAI 官方状态代理 JSON](https://status.openai.com/proxy/status.openai.com) 实际核对：`summary.components` 有 37 个组件，`summary.structure.items[].group` 列出其中 36 个的分组。相对旧列表，新增 `Agents`、`Decisions`、`dots`、`Space`，`Sora` 已不存在；`ChatGPT Atlas` 仍在组件索引中，但当前没有分组记录，因此不能使用 `ChatGPT/ChatGPT Atlas`。
+OpenAI 分组和组件名称于 2026-12-31 从 [OpenAI 官方状态代理 JSON](https://status.openai.com/proxy/status.openai.com) 实际核对：`summary.components` 共 36 个组件，全部列入以上 5 个分组。相对 2026-10-10 列表，新增 `Live`、`Plugins`，`Codex Web` 改名为 `Codex on Web`，`dots` 改为 `Dots`，`GPTs`、`Connectors/Apps` 与 `ChatGPT Atlas` 已移除。
 
 配置使用组件名或已有分组的 `分组/组件`，忽略大小写和两端空白，不按模型版本或子串匹配。组件索引来自 `summary.components`，受影响状态通过 `summary.affected_components[].component_id/status` 关联；没有受影响记录的有效组件视为正常。不存在的名称返回 `Unknown`，不会自动替换成其他组件。列表及分组仍可能继续变化。
 
 #### Google 组件及返回字段
 
-2026-10-10 实际调用 [Google AI Studio 状态页](https://aistudio.google.com/status) 使用的 `MakerSuiteService/ListIncidentsHistory` 接口，返回 63 条历史事件，组件 ID 仍为 `1/2/3`；本次所有事件的最后更新均为已解决，现有三个配置值解析正常。
+2026-12-31 实际调用 [Google AI Studio 状态页](https://aistudio.google.com/status) 使用的 `MakerSuiteService/ListIncidentsHistory` 接口，返回 65 条历史事件，组件 ID 仍为 `1/2/3`；本次所有事件的最后更新均为已解决，现有三个配置值解析正常。该事件历史接口不包含页面上的 Paid Tier (`CRITICAL`) / Free Tier (`SHEDDABLE`) 区分字段，因此当前不会分别监控付费与免费层级。
 
 | `components` 配置值 | 接口组件 ID | 监控范围 |
 | --- | --- | --- |
@@ -156,7 +155,7 @@ OpenAI 分组和组件名称于 2026-10-10 从 [OpenAI 官方状态代理 JSON](
 
 直接探测只能推断 `Normal`、`Outage` 或 `Unknown`，不能可靠判断 `Degraded`；RSS 仍是优先数据源。
 
-2026-10-10 实际获取的 RSS 有 33 条事件，均为 `resolved`。`description` 的 `Affected components` 包含带版本号的 Pro API、Flash API、对话服务，以及上传文件和搜索服务。解析按服务角色识别独立词 `Pro`／`Flash`，不匹配品牌前缀或模型版本；`Chat Service`、`Chatservice` 和中文对话标签均可识别。服务归属读取 `Affected components`，不从笼统的“网页/API”标题推断。
+2026-12-31 实际获取的 RSS 有 21 条事件，均为 `resolved`。`description` 的 `Affected components` 包含带版本号的 Pro API、Flash API、对话服务，以及搜索服务（含 `Search Service` / `Search API Service`）。解析按服务角色识别独立词 `Pro`／`Flash`，不匹配品牌前缀或模型版本；`Chat Service`、`Chatservice` 和中文对话标签均可识别。服务归属读取 `Affected components`，不从笼统的“网页/API”标题推断。
 
 要分别显示三类服务，可以设置：
 
@@ -275,7 +274,7 @@ Component filtering is not supported for `apiget` monitors.
 | Provider | Components |
 | --- | --- |
 | OpenAI (`openai`) | See the recommended values grouped by the official status page below. |
-| Anthropic (`statuspage`) | `claude.ai`, `Claude Console (platform.claude.com)`, `Claude API (api.anthropic.com)`, `Claude Code`, `Claude Cowork`, `Claude for Government` |
+| Anthropic (`statuspage`) | `claude.ai`, `Claude Console (platform.claude.com)`, `Claude API (api.anthropic.com)`, `Claude Code`, `Claude Cowork`, `Claude for Government`, `Claude Platform on AWS`, `Claude in Microsoft Foundry`, `Claude Models on Google Cloud (Anthropic managed)`, `Claude on Cloud Platforms` |
 | Google (`google`) | `api`, `multimodal live api`, `google ai studio` |
 | DeepSeek (`deepseek`) | `Pro API`, `Flash API`, `Web Chat Service`; `API Service` combines all APIs for compatibility. |
 | Kimi (`statuspage`) | `Kimi`, `Website`, `Open API`, `API Service`, `Open Platform Portal`, `SaaS`, `Sign In / Sign Up`, `File uploads`, `Search`, `Model`, `Vision Model`, `Thinking Model`, `Text Model`, `Research Model`, `K2 Model`, `Agentic Model` |
@@ -287,20 +286,19 @@ OpenAI accepts qualified `Group/Component` names, while unique components are be
 
 | Official group | Recommended `components` values |
 | --- | --- |
-| APIs | `Chat Completions`, `Responses`, `Agents`, `Decisions`, `Fine-tuning`, `Embeddings`, `Images`, `Batch`, `Audio`, `Moderations`, `Realtime`, `Files`, `APIs/Login` |
-| ChatGPT | `Conversations`, `ChatGPT/Login`, `ChatGPT Work`, `Codex in ChatGPT Desktop`, `Compliance API`, `Search`, `File uploads`, `Voice mode`, `GPTs`, `Image Generation`, `Deep Research`, `Agent`, `dots`, `Space`, `Sites`, `Connectors/Apps` |
-| Codex | `Codex Web`, `Codex API`, `CLI`, `VS Code extension` |
+| APIs | `Chat Completions`, `Responses`, `Agents`, `Decisions`, `Fine-tuning`, `Embeddings`, `Images`, `Batch`, `Audio`, `Moderations`, `Realtime`, `Files`, `APIs/Login`, `Live` |
+| ChatGPT | `Conversations`, `ChatGPT/Login`, `ChatGPT Work`, `Codex in ChatGPT Desktop`, `Compliance API`, `Search`, `File uploads`, `Voice mode`, `Image Generation`, `Deep Research`, `Agent`, `Dots`, `Space`, `Sites`, `Plugins` |
+| Codex | `Codex on Web`, `Codex API`, `CLI`, `VS Code extension` |
 | FedRAMP | `FedRAMP` |
 | Ads Platform | `Ads Manager`, `Ads API` |
-| Not in the current grouping | `ChatGPT Atlas` (unqualified name only) |
 
-Verified on 2026-10-10 against the [official OpenAI status proxy JSON](https://status.openai.com/proxy/status.openai.com): `summary.components` contains 37 components, while `summary.structure.items[].group` groups 36 of them. Since the previous list, `Agents`, `Decisions`, `dots`, and `Space` were added and `Sora` disappeared. `ChatGPT Atlas` remains in the component index but has no current group entry, so `ChatGPT/ChatGPT Atlas` does not match.
+Verified on 2026-12-31 against the [official OpenAI status proxy JSON](https://status.openai.com/proxy/status.openai.com): `summary.components` contains 36 components, all listed under the 5 groups above. Since 2026-10-10, `Live` and `Plugins` were added, `Codex Web` was renamed to `Codex on Web`, `dots` became `Dots`, and `GPTs`, `Connectors/Apps`, and `ChatGPT Atlas` were removed.
 
 Configuration matches component names or existing `Group/Component` names, ignoring case and surrounding whitespace; it does not match model versions or substrings. Components come from `summary.components`; affected states join through `summary.affected_components[].component_id/status`. Valid components without an affected-state entry are treated as normal. Missing names return `Unknown` and are not automatically replaced. Names and groups may change again.
 
 #### Google Components and Response Fields
 
-On 2026-10-10, the `MakerSuiteService/ListIncidentsHistory` endpoint used by the [Google AI Studio status page](https://aistudio.google.com/status) returned 63 historical incidents. Component IDs remain `1/2/3`; all latest updates in this capture were resolved, and the three existing configuration values parsed successfully.
+On 2026-12-31, the `MakerSuiteService/ListIncidentsHistory` endpoint used by the [Google AI Studio status page](https://aistudio.google.com/status) returned 65 historical incidents. Component IDs remain `1/2/3`; all latest updates in this capture were resolved, and the three existing configuration values parsed successfully. This incident-history endpoint does not carry the page's Paid Tier (`CRITICAL`) vs Free Tier (`SHEDDABLE`) distinction, so paid and free tiers are not monitored separately.
 
 | `components` value | Response component ID | Scope |
 | --- | --- | --- |
@@ -321,7 +319,7 @@ The `deepseek` provider prefers `https://status.deepseek.com/feed.rss`. If the s
 
 Direct probes can infer `Normal`, `Outage`, or `Unknown`, but not reliable `Degraded`; RSS remains the preferred source.
 
-The RSS captured on 2026-10-10 contained 33 incidents, all resolved. Its description's `Affected components` lists versioned Pro API and Flash API labels, chat, file upload, and search services. Parsing identifies the standalone service-role words `Pro`/`Flash`, without matching brand prefixes or model versions; `Chat Service`, `Chatservice`, and Chinese chat labels are recognized. Impact comes from `Affected components`, rather than broad Web/API incident titles.
+The RSS captured on 2026-12-31 contained 21 incidents, all resolved. Its description's `Affected components` lists versioned Pro API and Flash API labels, chat, and search services (`Search Service` / `Search API Service`). Parsing identifies the standalone service-role words `Pro`/`Flash`, without matching brand prefixes or model versions; `Chat Service`, `Chatservice`, and Chinese chat labels are recognized. Impact comes from `Affected components`, rather than broad Web/API incident titles.
 
 To display the three services independently, configure:
 
