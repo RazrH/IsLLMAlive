@@ -150,7 +150,15 @@ func (e *Engine) fetchSnapshot(ctx context.Context, s Source, probes []string) (
 }
 
 func (e *Engine) fetchGoogleSnapshot(ctx context.Context, client *http.Client, s Source) (snapshot, error) {
-	key, err := e.keys.get(ctx, func() (string, error) { return (&GoogleProvider{}).fetchAPIKey(ctx, client) })
+	key, err := e.keys.get(ctx, func() (string, error) {
+		var fetched string
+		err := retry(ctx, func() error {
+			var err error
+			fetched, err = (&GoogleProvider{}).fetchAPIKey(ctx, client)
+			return err
+		})
+		return fetched, err
+	})
 	if err != nil {
 		return nil, err
 	}

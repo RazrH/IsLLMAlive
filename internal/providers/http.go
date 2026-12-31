@@ -32,9 +32,10 @@ func configureTransport(t *http.Transport) {
 }
 func newStandardClient() *http.Client {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.Proxy = proxyFunc
 	transport.DialContext = (&net.Dialer{Timeout: 3 * time.Second, KeepAlive: 30 * time.Second}).DialContext
 	configureTransport(transport)
-	return &http.Client{Transport: transport, Timeout: 3 * time.Second}
+	return &http.Client{Transport: transport, Timeout: 5 * time.Second}
 }
 func (e *Engine) standardClient() *http.Client {
 	e.httpMu.Lock()

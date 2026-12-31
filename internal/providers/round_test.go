@@ -184,6 +184,35 @@ func TestGoogleAuthenticationRefreshesKeyOnce(t *testing.T) {
 		t.Fatalf("pages=%d rpcs=%d", pages.Load(), rpcs.Load())
 	}
 }
+
+func TestGoogleKeyFetchRetriesTransientFailure(t *testing.T) {
+	var pages atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/page" {
+			if pages.Add(1) == 1 {
+				w.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
+			fmt.Fprint(w, `"WIu0Nc":"retried-key"`)
+			return
+		}
+		fmt.Fprint(w, "[[[]]]")
+	}))
+	defer server.Close()
+	oldPage, oldRPC := googleStatusURL, googleHistoryURL
+	googleStatusURL = server.URL + "/page"
+	googleHistoryURL = server.URL + "/rpc"
+	t.Cleanup(func() { googleStatusURL = oldPage; googleHistoryURL = oldRPC })
+	e := NewEngine()
+	m := config.MonitorConfig{Type: "google"}
+	got := e.NewRound(t.Context(), []config.MonitorConfig{m}).Fetch(t.Context(), m)
+	if got.Status != status.Normal {
+		t.Fatalf("status=%s err=%v", got.Status, got.Err)
+	}
+	if pages.Load() != 2 {
+		t.Fatalf("pages=%d want 2", pages.Load())
+	}
+}
 func TestDeepSeekFallbackUnionProbesEachTargetOnce(t *testing.T) {
 	var feeds, apis, webs atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
