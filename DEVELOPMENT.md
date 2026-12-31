@@ -1,6 +1,6 @@
 # Development and verification
 
-Use **Go 1.27.2** (go.mod is also the CI toolchain source). Keep third-party versions unchanged unless an audit or measurement justifies an update.
+Use **Go 1.27.5** (go.mod is also the CI toolchain source). Keep third-party versions unchanged unless an audit or measurement justifies an update.
 
 ## Dependencies and standard startup
 
@@ -29,7 +29,7 @@ This session uses `-buildvcs=false` only for local sandbox checks because sandbo
 
 PR/push checks cover format, tests, vet, module hygiene, vulnerability scanning and Linux race. Existing cross-platform release builds remain separate. Merely adding the workflow does not mean remote CI ran.
 
-The supported Go Cryptographic Module v1.0.0 avoids the 32 MiB static DRBG scratch buffer in the current standard library. Use Go 1.27.2 for the standard-library security fixes. go.mod keeps FIPS mode off by default; HTTPS certificate checks and secure randomness remain enabled. GOFIPS140=off builds remain available as a comparison. Frozen modules may lack newer cryptography APIs, so repeat compatibility checks when changing providers or toolchains.
+The supported Go Cryptographic Module v1.0.0 avoids the 32 MiB static DRBG scratch buffer in the current standard library. Use Go 1.27.5 for the standard-library security fixes. go.mod keeps FIPS mode off by default; HTTPS certificate checks and secure randomness remain enabled. GOFIPS140=off builds remain available as a comparison. Frozen modules may lack newer cryptography APIs, so repeat compatibility checks when changing providers or toolchains.
 
 ## Diagnostics and performance
 

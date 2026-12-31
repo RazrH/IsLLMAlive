@@ -33,7 +33,7 @@ IsLLMAlive 是一个轻量级 Go 桌面托盘应用，用来在后台监控 LLM 
 
 ### 安装
 
-从 [GitHub Releases 下载预编译版本](../../releases)，或使用 Go 1.27.2 从源码构建。
+从 [GitHub Releases 下载预编译版本](../../releases)，或使用 Go 1.27.5 从源码构建。
 
 Linux 构建需要 GTK 和 AppIndicator 头文件：
 
@@ -198,7 +198,7 @@ User guide by Gemini-3.1-pro and GPT-5.5 (xhigh).
 
 ### Install
 
-Download pre-built binaries from [GitHub Releases](../../releases), or build from source with Go 1.27.2.
+Download pre-built binaries from [GitHub Releases](../../releases), or build from source with Go 1.27.5.
 
 Linux builds need GTK and AppIndicator headers:
 
